@@ -1,1 +1,40 @@
+import tempfile
+import unittest
+from pathlib import Path
+from envguard import parse_env_file, validate_envs
 
+
+class TestEnvGuard(unittest.TestCase):
+    def setUp(self):
+        self.test_dir = tempfile.TemporaryDirectory()
+        self.base_path = Path(self.test_dir.name)
+        self.example_file = self.base_path / ".env.example"
+        self.env_file = self.base_path / ".env"
+
+    def tearDown(self):
+        self.test_dir.cleanup()
+
+    def test_valid_env(self):
+        self.example_file.write_text("DB_HOST=localhost\nAPI_KEY=\n")
+        self.env_file.write_text("DB_HOST=127.0.0.1\nAPI_KEY=secret123\n")
+        self.assertTrue(validate_envs(self.env_file, self.example_file))
+
+    def test_missing_variable(self):
+        self.example_file.write_text("DB_HOST=localhost\nAPI_KEY=\n")
+        self.env_file.write_text("DB_HOST=127.0.0.1\n")
+        self.assertFalse(validate_envs(self.env_file, self.example_file))
+
+    def test_empty_variable(self):
+        self.example_file.write_text("API_KEY=\n")
+        self.env_file.write_text("API_KEY=\n")
+        self.assertFalse(validate_envs(self.env_file, self.example_file))
+
+    def test_strict_mode_extra_vars(self):
+        self.example_file.write_text("DB_HOST=localhost\n")
+        self.env_file.write_text("DB_HOST=localhost\nDEBUG=true\n")
+        self.assertTrue(validate_envs(self.env_file, self.example_file, strict=False))
+        self.assertFalse(validate_envs(self.env_file, self.example_file, strict=True))
+
+
+if __name__ == "__main__":
+    unittest.main()
